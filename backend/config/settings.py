@@ -95,4 +95,14 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if origin.strip()]
-CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+# Keep the in-memory layer for local development. For Redis, install channels-redis
+# and set CHANNEL_LAYER_BACKEND plus REDIS_URL in the environment.
+CHANNEL_LAYER_BACKEND = os.getenv(
+    "CHANNEL_LAYER_BACKEND",
+    "channels.layers.InMemoryChannelLayer",
+)
+CHANNEL_LAYERS = {"default": {"BACKEND": CHANNEL_LAYER_BACKEND}}
+if CHANNEL_LAYER_BACKEND == "channels_redis.core.RedisChannelLayer":
+    CHANNEL_LAYERS["default"]["CONFIG"] = {
+        "hosts": [os.getenv("REDIS_URL", "redis://localhost:6379")],
+    }

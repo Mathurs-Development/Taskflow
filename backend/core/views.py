@@ -18,8 +18,10 @@ from .serializers import (
     MembershipReadSerializer,
     MembershipRoleSerializer,
     ProjectSerializer,
+    TaskReadSerializer,
     TaskWriteSerializer,
 )
+from .realtime import broadcast
 from .services import log_activity
 
 
@@ -103,6 +105,19 @@ class ProjectMemberListCreateView(ProjectContextMixin, generics.ListCreateAPIVie
             self.request.user,
             f"added member '{membership.user.username}' as {membership.role}",
         )
+        payload = {
+            "user_id": membership.user_id,
+            "username": membership.user.username,
+            "role": membership.role,
+        }
+        transaction.on_commit(
+            lambda: broadcast(
+                self.project.pk,
+                "member.added",
+                payload,
+                self.request.user,
+            )
+        )
 
 
 class ProjectMemberDetailView(ProjectContextMixin, APIView):
@@ -147,6 +162,19 @@ class ProjectMemberDetailView(ProjectContextMixin, APIView):
                     f"'{membership.user.username}' role from {old_role} "
                     f"to {membership.role}",
                 )
+                payload = {
+                    "user_id": membership.user_id,
+                    "username": membership.user.username,
+                    "role": membership.role,
+                }
+                transaction.on_commit(
+                    lambda: broadcast(
+                        project.pk,
+                        "member.role_changed",
+                        payload,
+                        request.user,
+                    )
+                )
         return Response(MembershipReadSerializer(membership).data)
 
     def delete(self, request, project_id, user_id):
@@ -168,8 +196,31 @@ class ProjectMemberDetailView(ProjectContextMixin, APIView):
                         {"detail": "A project must keep at least one admin."}
                     )
             username = membership.user.username
+            user_id = membership.user_id
+            role = membership.role
             membership.delete()
             log_activity(project, request.user, f"removed member '{username}'")
+            payload = {
+                "user_id": user_id,
+                "username": username,
+                "role": role,
+            }
+            transaction.on_commit(
+                lambda: broadcast(
+                    project.pk,
+                    "member.removed",
+                    payload,
+                    request.user,
+                )
+            )
+            transaction.on_commit(
+                lambda: broadcast(
+                    project.pk,
+                    "force_disconnect",
+                    {"user_id": user_id},
+                    request.user,
+                )
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -195,6 +246,15 @@ class ProjectTaskListCreateView(ProjectContextMixin, generics.ListCreateAPIView)
     def perform_create(self, serializer):
         task = serializer.save(project=self.get_project())
         log_activity(task.project, self.request.user, f"created task '{task.title}'")
+        payload = TaskReadSerializer(task).data
+        transaction.on_commit(
+            lambda: broadcast(
+                task.project_id,
+                "task.created",
+                payload,
+                self.request.user,
+            )
+        )
 
 
 class TaskDetailView(ProjectContextMixin, generics.RetrieveUpdateDestroyAPIView):
@@ -223,12 +283,30 @@ class TaskDetailView(ProjectContextMixin, generics.RetrieveUpdateDestroyAPIView)
         else:
             action = f"updated task '{task.title}'"
         log_activity(task.project, self.request.user, action)
+        payload = TaskReadSerializer(task).data
+        transaction.on_commit(
+            lambda: broadcast(
+                task.project_id,
+                "task.updated",
+                payload,
+                self.request.user,
+            )
+        )
 
     @transaction.atomic
     def perform_destroy(self, instance):
         title = instance.title
+        task_id = instance.pk
         project = instance.project
         log_activity(project, self.request.user, f"deleted task '{title}'")
+        transaction.on_commit(
+            lambda: broadcast(
+                project.pk,
+                "task.deleted",
+                {"id": task_id},
+                self.request.user,
+            )
+        )
         instance.delete()
 
 
