@@ -13,6 +13,8 @@ export const setAuthStore = (store) => {
   authStore = store
 }
 
+export const getAccessToken = () => authStore?.getState().auth.accessToken
+
 const settleWaiting = (error, accessToken = null) => {
   waiting.forEach(({ resolve, reject }) => {
     if (error) reject(error)

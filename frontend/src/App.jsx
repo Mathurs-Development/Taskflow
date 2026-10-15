@@ -8,6 +8,8 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProjectsPage from './pages/ProjectsPage'
 import NotFoundPage from './pages/NotFoundPage'
+import ProjectBoardPage from './pages/ProjectBoardPage'
+import BoardErrorBoundary from './components/BoardErrorBoundary'
 import { fetchMe } from './features/auth/authSlice'
 
 export default function App() {
@@ -34,6 +36,7 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:id" element={<BoardErrorBoundary><ProjectBoardPage /></BoardErrorBoundary>} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
