@@ -268,3 +268,5 @@ No live URL or screenshots are published in this repository yet.
 - Add task comments and user notifications.
 - Store refresh tokens in secure, HttpOnly cookies.
 
+
+Maintained by Saurabh Mathur.
